@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="zh-TW" data-bs-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>成績與學生管理後台 - 學生成績查詢系統</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet" />
+    <style>
+      body {
+        font-family: "Microsoft JhengHei", "Segoe UI", sans-serif;
+        min-height: 100vh;
+      }
+      .score-pass {
+        color: #198754;
+        font-weight: 700;
+      }
+      .score-fail {
+        color: #dc3545;
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- 後台導覽列 -->
+    <nav class="navbar navbar-dark bg-dark shadow-sm mb-4">
+      <div class="container-fluid px-4">
+        <span class="navbar-brand mb-0 h5 fw-bold">⚙️ 學生成績管理後台</span>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <span class="text-light small me-2" id="lblAdminName"
+            >您好，系統管理員</span
+          >
+          <button
+            id="btnTheme"
+            type="button"
+            class="btn btn-outline-light btn-sm">
+            🌙 深色模式
+          </button>
+          <a href="index.html" class="btn btn-outline-info btn-sm"
+            >學生查詢頁</a
+          >
+          <button
+            id="btnLogout"
+            type="button"
+            class="btn btn-outline-warning btn-sm">
+            登出
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <main class="container pb-5">
+      <!-- 系統訊息提示 -->
+      <div id="msgBox" class="alert d-none mb-3" role="alert"></div>
+
+      <!-- 區塊一：新增／編輯成績 -->
+      <div class="card shadow-sm mb-4">
+        <div
+          class="card-header bg-primary text-white fw-bold"
+          id="lblGradeFormTitle">
+          📝 新增成績紀錄
+        </div>
+        <div class="card-body">
+          <form id="gradeForm" class="row g-3">
+            <input type="hidden" id="hfEditGradeId" value="" />
+            <div class="col-md-3">
+              <label for="ddlGradeStudent" class="form-label">選擇學生</label>
+              <select
+                id="ddlGradeStudent"
+                class="form-select"
+                required></select>
+            </div>
+            <div class="col-md-2">
+              <label for="txtGradeTerm" class="form-label">學期</label>
+              <input
+                type="text"
+                id="txtGradeTerm"
+                class="form-control"
+                placeholder="如 114-1"
+                required />
+            </div>
+            <div class="col-md-2">
+              <label for="txtGradeSubject" class="form-label">科目名稱</label>
+              <input
+                type="text"
+                id="txtGradeSubject"
+                class="form-control"
+                placeholder="如 資料庫系統"
+                required />
+            </div>
+            <div class="col-md-2">
+              <label for="txtGradeScore" class="form-label">分數 (0-100)</label>
+              <input
+                type="number"
+                id="txtGradeScore"
+                class="form-control"
+                min="0"
+                max="100"
+                step="0.1"
+                placeholder="0~100"
+                required />
+            </div>
+            <div class="col-md-3">
+              <label for="txtGradeRemark" class="form-label">備註</label>
+              <input
+                type="text"
+                id="txtGradeRemark"
+                class="form-control"
+                placeholder="選填" />
+            </div>
+            <div class="col-12 d-flex gap-2">
+              <button
+                id="btnSaveGrade"
+                type="submit"
+                class="btn btn-primary fw-semibold">
+                儲存成績
+              </button>
+              <button
+                id="btnCancelEdit"
+                type="button"
+                class="btn btn-secondary d-none">
+                取消編輯
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- 區塊二：成績總表管理與 CSV 匯出 -->
+      <div class="card shadow-sm mb-4">
+        <div
+          class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <span class="fw-bold">📊 成績總表管理</span>
+          <button
+            id="btnExportCsv"
+            type="button"
+            class="btn btn-success btn-sm fw-semibold">
+            ⬇️ 匯出目前篩選結果 (CSV)
+          </button>
+        </div>
+        <div class="card-body">
+          <div class="row g-2 align-items-end mb-3">
+            <div class="col-md-3">
+              <label for="ddlFilterClass" class="form-label small"
+                >班級篩選</label
+              >
+              <select id="ddlFilterClass" class="form-select">
+                <option value="">全部班級</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label for="ddlFilterTerm" class="form-label small"
+                >學期篩選</label
+              >
+              <select id="ddlFilterTerm" class="form-select">
+                <option value="">全部學期</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label for="txtFilterKeyword" class="form-label small"
+                >學號或姓名關鍵字</label
+              >
+              <input
+                type="text"
+                id="txtFilterKeyword"
+                class="form-control"
+                placeholder="輸入學號、姓名或科目" />
+            </div>
+            <div class="col-md-2 d-grid">
+              <button
+                id="btnApplyFilter"
+                type="button"
+                class="btn btn-outline-primary">
+                套用篩選
+              </button>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-dark text-center">
+                <tr>
+                  <th>學期</th>
+                  <th>班級</th>
+                  <th>學號</th>
+                  <th>姓名</th>
+                  <th>科目</th>
+                  <th>分數</th>
+                  <th>備註</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="adminGradesBody">
+                <tr>
+                  <td colspan="8" class="text-center py-4 text-secondary">
+                    資料載入中...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 區塊三：學生帳號管理 -->
+      <div class="card shadow-sm">
+        <div class="card-header fw-bold">👥 學生資料與查詢密碼管理</div>
+        <div class="card-body">
+          <form id="studentForm" class="row g-3 mb-4">
+            <div class="col-md-2">
+              <label for="txtStuId" class="form-label">學號</label>
+              <input
+                type="text"
+                id="txtStuId"
+                class="form-control"
+                placeholder="如 S114004"
+                required />
+            </div>
+            <div class="col-md-3">
+              <label for="txtStuName" class="form-label">姓名</label>
+              <input
+                type="text"
+                id="txtStuName"
+                class="form-control"
+                placeholder="請輸入姓名"
+                required />
+            </div>
+            <div class="col-md-3">
+              <label for="txtStuClass" class="form-label">班級</label>
+              <input
+                type="text"
+                id="txtStuClass"
+                class="form-control"
+                placeholder="如 資工一甲"
+                required />
+            </div>
+            <div class="col-md-2">
+              <label for="txtStuPin" class="form-label">查詢密碼</label>
+              <input
+                type="password"
+                id="txtStuPin"
+                class="form-control"
+                placeholder="更新留空不改" />
+            </div>
+            <div class="col-md-2 d-grid align-items-end">
+              <button
+                id="btnSaveStudent"
+                type="submit"
+                class="btn btn-dark fw-semibold mt-auto">
+                新增 / 更新學生
+              </button>
+            </div>
+          </form>
+
+          <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle mb-0">
+              <thead class="table-secondary text-center">
+                <tr>
+                  <th>學號</th>
+                  <th>姓名</th>
+                  <th>班級</th>
+                  <th>成績筆數</th>
+                  <th>建立時間</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="studentsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <script src="config.js"></script>
+    <script>
+      initThemeToggle("btnTheme");
+
+      const token = sessionStorage.getItem("admin_token");
+      if (!token) {
+        window.location.href = "login.html";
+      }
+
+      let allStudents = [];
+      let allGrades = [];
+      let currentFilteredGrades = [];
+
+      const msgBox = document.getElementById("msgBox");
+
+      function showMessage(msg, isSuccess = true) {
+        msgBox.textContent = msg;
+        msgBox.className = `alert ${isSuccess ? "alert-success" : "alert-danger"} mb-3`;
+        msgBox.classList.remove("d-none");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      function handleAuthFail() {
+        sessionStorage.removeItem("admin_token");
+        sessionStorage.removeItem("admin_name");
+        alert("登入已逾時，請重新登入。");
+        window.location.href = "login.html";
+      }
+
+      async function loadAllData() {
+        try {
+          const res = await apiPost({ action: "getAdminData", token });
+          if (res.unauthorized) return handleAuthFail();
+          if (!res.ok) return showMessage(res.message || "載入資料失敗", false);
+
+          document.getElementById("lblAdminName").textContent =
+            "您好，" + (res.adminName || "系統管理員");
+          allStudents = res.students || [];
+          allGrades = res.grades || [];
+
+          renderStudentDropdown();
+          renderFilterDropdowns();
+          applyFiltersAndRenderGrades();
+          renderStudentsTable();
+        } catch (err) {
+          showMessage("連線失敗：" + err.message, false);
+        }
+      }
+
+      function renderStudentDropdown() {
+        const ddl = document.getElementById("ddlGradeStudent");
+        const prev = ddl.value;
+        ddl.innerHTML = allStudents
+          .map(
+            (s) =>
+              `<option value="${escapeHtml(s.studentId)}">${escapeHtml(s.studentId)} - ${escapeHtml(s.fullName)} (${escapeHtml(s.className)})</option>`,
+          )
+          .join("");
+        if (prev && allStudents.some((s) => s.studentId === prev)) {
+          ddl.value = prev;
+        }
+      }
+
+      function renderFilterDropdowns() {
+        const ddlClass = document.getElementById("ddlFilterClass");
+        const ddlTerm = document.getElementById("ddlFilterTerm");
+        const prevClass = ddlClass.value;
+        const prevTerm = ddlTerm.value;
+
+        const classes = [
+          ...new Set(allStudents.map((s) => s.className).filter(Boolean)),
+        ].sort((a, b) => a.localeCompare(b, "zh-Hant"));
+        const terms = [...new Set(allGrades.map((g) => g.term).filter(Boolean))]
+          .sort()
+          .reverse();
+
+        ddlClass.innerHTML =
+          `<option value="">全部班級</option>` +
+          classes
+            .map(
+              (c) =>
+                `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`,
+            )
+            .join("");
+        ddlTerm.innerHTML =
+          `<option value="">全部學期</option>` +
+          terms
+            .map(
+              (t) =>
+                `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`,
+            )
+            .join("");
+
+        if (classes.includes(prevClass)) ddlClass.value = prevClass;
+        if (terms.includes(prevTerm)) ddlTerm.value = prevTerm;
+      }
+
+      function applyFiltersAndRenderGrades() {
+        const cls = document.getElementById("ddlFilterClass").value;
+        const term = document.getElementById("ddlFilterTerm").value;
+        const kw = document
+          .getElementById("txtFilterKeyword")
+          .value.trim()
+          .toLowerCase();
+
+        currentFilteredGrades = allGrades.filter((g) => {
+          if (cls && g.className !== cls) return false;
+          if (term && g.term !== term) return false;
+          if (kw) {
+            const hit =
+              g.studentId.toLowerCase().includes(kw) ||
+              g.fullName.toLowerCase().includes(kw) ||
+              g.subject.toLowerCase().includes(kw);
+            if (!hit) return false;
+          }
+          return true;
+        });
+
+        const tbody = document.getElementById("adminGradesBody");
+        if (currentFilteredGrades.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="8" class="text-center py-4 text-secondary">查無符合條件的成績資料。</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = currentFilteredGrades
+          .map((g) => {
+            const isPass = Number(g.score) >= 60;
+            return `
+          <tr>
+            <td class="text-center">${escapeHtml(g.term)}</td>
+            <td class="text-center">${escapeHtml(g.className)}</td>
+            <td class="text-center">${escapeHtml(g.studentId)}</td>
+            <td class="text-center">${escapeHtml(g.fullName)}</td>
+            <td>${escapeHtml(g.subject)}</td>
+            <td class="text-center ${isPass ? "score-pass" : "score-fail"}">${Number(g.score).toFixed(1)}</td>
+            <td>${escapeHtml(g.remark)}</td>
+            <td class="text-center text-nowrap">
+              <button type="button" class="btn btn-outline-primary btn-sm me-1" onclick="startEditGrade(${g.id})">編輯</button>
+              <button type="button" class="btn btn-outline-danger btn-sm" onclick="deleteGrade(${g.id})">刪除</button>
+            </td>
+          </tr>
+        `;
+          })
+          .join("");
+      }
+
+      function renderStudentsTable() {
+        const tbody = document.getElementById("studentsBody");
+        if (allStudents.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="6" class="text-center py-3 text-secondary">尚無學生資料。</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = allStudents
+          .map(
+            (s) => `
+        <tr>
+          <td class="text-center fw-semibold">${escapeHtml(s.studentId)}</td>
+          <td class="text-center">${escapeHtml(s.fullName)}</td>
+          <td class="text-center">${escapeHtml(s.className)}</td>
+          <td class="text-center">${s.gradeCount} 筆</td>
+          <td class="text-center text-secondary small">${escapeHtml(s.createdAt)}</td>
+          <td class="text-center text-nowrap">
+            <button type="button" class="btn btn-outline-secondary btn-sm me-1"
+              onclick="fillStudentForm('${escapeHtml(s.studentId)}','${escapeHtml(s.fullName)}','${escapeHtml(s.className)}')">帶入編輯</button>
+            <button type="button" class="btn btn-outline-danger btn-sm"
+              onclick="deleteStudent('${escapeHtml(s.studentId)}')">刪除</button>
+          </td>
+        </tr>
+      `,
+          )
+          .join("");
+      }
+
+      /* 成績表單操作 */
+      window.startEditGrade = function (id) {
+        const g = allGrades.find((item) => item.id === id);
+        if (!g) return;
+        document.getElementById("hfEditGradeId").value = g.id;
+        document.getElementById("ddlGradeStudent").value = g.studentId;
+        document.getElementById("txtGradeTerm").value = g.term;
+        document.getElementById("txtGradeSubject").value = g.subject;
+        document.getElementById("txtGradeScore").value = Number(
+          g.score,
+        ).toFixed(1);
+        document.getElementById("txtGradeRemark").value = g.remark;
+        document.getElementById("lblGradeFormTitle").textContent =
+          `✏️ 編輯成績紀錄 (ID: ${g.id})`;
+        document.getElementById("btnSaveGrade").textContent = "更新成績";
+        document.getElementById("btnCancelEdit").classList.remove("d-none");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      };
+
+      function resetGradeForm() {
+        document.getElementById("hfEditGradeId").value = "";
+        document.getElementById("txtGradeSubject").value = "";
+        document.getElementById("txtGradeScore").value = "";
+        document.getElementById("txtGradeRemark").value = "";
+        document.getElementById("lblGradeFormTitle").textContent =
+          "📝 新增成績紀錄";
+        document.getElementById("btnSaveGrade").textContent = "儲存成績";
+        document.getElementById("btnCancelEdit").classList.add("d-none");
+      }
+
+      document
+        .getElementById("btnCancelEdit")
+        .addEventListener("click", resetGradeForm);
+
+      document
+        .getElementById("gradeForm")
+        .addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const btn = document.getElementById("btnSaveGrade");
+          btn.disabled = true;
+
+          try {
+            const res = await apiPost({
+              action: "saveGrade",
+              token,
+              id: document.getElementById("hfEditGradeId").value || null,
+              studentId: document.getElementById("ddlGradeStudent").value,
+              term: document.getElementById("txtGradeTerm").value.trim(),
+              subject: document.getElementById("txtGradeSubject").value.trim(),
+              score: document.getElementById("txtGradeScore").value.trim(),
+              remark: document.getElementById("txtGradeRemark").value.trim(),
+            });
+            if (res.unauthorized) return handleAuthFail();
+            showMessage(res.message, res.ok);
+            if (res.ok) {
+              resetGradeForm();
+              await loadAllData();
+            }
+          } catch (err) {
+            showMessage("儲存失敗：" + err.message, false);
+          } finally {
+            btn.disabled = false;
+          }
+        });
+
+      window.deleteGrade = async function (id) {
+        if (!confirm(`確定要刪除這筆成績（ID: ${id}）嗎？`)) return;
+        try {
+          const res = await apiPost({ action: "deleteGrade", token, id });
+          if (res.unauthorized) return handleAuthFail();
+          showMessage(res.message, res.ok);
+          if (res.ok) {
+            resetGradeForm();
+            await loadAllData();
+          }
+        } catch (err) {
+          showMessage("刪除失敗：" + err.message, false);
+        }
+      };
+
+      /* 學生表單操作 */
+      window.fillStudentForm = function (id, name, cls) {
+        document.getElementById("txtStuId").value = id;
+        document.getElementById("txtStuName").value = name;
+        document.getElementById("txtStuClass").value = cls;
+        document.getElementById("txtStuPin").value = "";
+        document.getElementById("txtStuName").focus();
+      };
+
+      document
+        .getElementById("studentForm")
+        .addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const btn = document.getElementById("btnSaveStudent");
+          btn.disabled = true;
+
+          try {
+            const res = await apiPost({
+              action: "saveStudent",
+              token,
+              studentId: document.getElementById("txtStuId").value.trim(),
+              fullName: document.getElementById("txtStuName").value.trim(),
+              className: document.getElementById("txtStuClass").value.trim(),
+              pin: document.getElementById("txtStuPin").value.trim(),
+            });
+            if (res.unauthorized) return handleAuthFail();
+            showMessage(res.message, res.ok);
+            if (res.ok) {
+              document.getElementById("studentForm").reset();
+              await loadAllData();
+            }
+          } catch (err) {
+            showMessage("儲存學生資料失敗：" + err.message, false);
+          } finally {
+            btn.disabled = false;
+          }
+        });
+
+      window.deleteStudent = async function (studentId) {
+        if (
+          !confirm(
+            `確定要刪除學生 ${studentId}？此操作會一併刪除該生所有成績紀錄。`,
+          )
+        )
+          return;
+        try {
+          const res = await apiPost({
+            action: "deleteStudent",
+            token,
+            studentId,
+          });
+          if (res.unauthorized) return handleAuthFail();
+          showMessage(res.message, res.ok);
+          if (res.ok) await loadAllData();
+        } catch (err) {
+          showMessage("刪除學生失敗：" + err.message, false);
+        }
+      };
+
+      /* 篩選與 CSV 匯出（含 UTF-8 BOM 防 Excel 亂碼） */
+      document
+        .getElementById("btnApplyFilter")
+        .addEventListener("click", applyFiltersAndRenderGrades);
+      document
+        .getElementById("ddlFilterClass")
+        .addEventListener("change", applyFiltersAndRenderGrades);
+      document
+        .getElementById("ddlFilterTerm")
+        .addEventListener("change", applyFiltersAndRenderGrades);
+
+      document.getElementById("btnExportCsv").addEventListener("click", () => {
+        const csvEscape = (v) => {
+          const s = String(v ?? "");
+          return s.includes(",") ||
+            s.includes('"') ||
+            s.includes("\n") ||
+            s.includes("\r")
+            ? '"' + s.replace(/"/g, '""') + '"'
+            : s;
+        };
+        const lines = ["學期,班級,學號,姓名,科目,分數,備註,更新時間"];
+        currentFilteredGrades.forEach((g) => {
+          lines.push(
+            [
+              csvEscape(g.term),
+              csvEscape(g.className),
+              csvEscape(g.studentId),
+              csvEscape(g.fullName),
+              csvEscape(g.subject),
+              Number(g.score).toFixed(1),
+              csvEscape(g.remark),
+              csvEscape(g.updatedAt),
+            ].join(","),
+          );
+        });
+        const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {
+          type: "text/csv;charset=utf-8;",
+        });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        const now = new Date();
+        const stamp =
+          now.getFullYear().toString() +
+          String(now.getMonth() + 1).padStart(2, "0") +
+          String(now.getDate()).padStart(2, "0") +
+          "_" +
+          String(now.getHours()).padStart(2, "0") +
+          String(now.getMinutes()).padStart(2, "0");
+        a.href = url;
+        a.download = `StudentGrades_${stamp}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      });
+
+      /* 登出 */
+      document
+        .getElementById("btnLogout")
+        .addEventListener("click", async () => {
+          try {
+            await apiPost({ action: "adminLogout", token });
+          } catch (_) {}
+          sessionStorage.removeItem("admin_token");
+          sessionStorage.removeItem("admin_name");
+          window.location.href = "login.html";
+        });
+
+      loadAllData();
+    </script>
+  </body>
+</html>
